@@ -1,6 +1,7 @@
+fastapi>=0.115,<1
+python-multipart>=0.0.18
+uvicorn>=0.30
 ultralytics
 numpy<2
 matplotlib
-ttkbootstrap
 Pillow
-tkinterdnd2
