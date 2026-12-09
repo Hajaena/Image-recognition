@@ -1,0 +1,6 @@
+ultralytics
+numpy<2
+matplotlib
+ttkbootstrap
+Pillow
+tkinterdnd2
