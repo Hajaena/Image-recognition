@@ -1,0 +1,5 @@
+[project]
+name = "app"
+version = "0.1.0"
+dependencies = [ "fastapi>=0.115, <1", "python-multipart>=0.0.18", "uvicorn>=0.30", "onnxruntime>=1.18, <2", "opencv-python-headless>=4.8, <4.12", "numpy<2", "matplotlib", "pillow" ]
+requires-python = "~=3.12.0"

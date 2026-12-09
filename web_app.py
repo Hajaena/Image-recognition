@@ -1,17 +1,21 @@
 import base64
+import ast
 import importlib.util
 import io
 import os
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
 import matplotlib
 
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
+import onnxruntime as ort
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from matplotlib.patches import Rectangle
@@ -19,7 +23,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 ROOT_DIR = Path(__file__).resolve().parent
-SAMPLES_DIR = ROOT_DIR / "samples"
+ASSETS_DIR = ROOT_DIR / "vercel-assets"
+SAMPLES_DIR = ASSETS_DIR
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 BOX_COLORS = (
     "#f97316",
@@ -35,42 +40,185 @@ BOX_COLORS = (
 os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/ultralytics")
 
 app = FastAPI(title="Image-recognition YOLOv5 API")
-model = None
+
+
+@dataclass(frozen=True)
+class Detector:
+    session: ort.InferenceSession
+    input_name: str
+    output_name: str
+    image_size: int
+    names: dict[int, str]
+
+
+detector: Detector | None = None
 model_lock = threading.Lock()
 inference_lock = threading.Lock()
 
 
-def load_model():
-    global model
+def load_model() -> Detector:
+    global detector
     with model_lock:
-        if model is None:
-            from ultralytics import YOLO
-
-            configured_path = os.environ.get("YOLO_MODEL_PATH")
-            local_path = ROOT_DIR / "yolov5su.pt"
-            model_path = configured_path or (
-                str(local_path) if local_path.is_file() else "yolov5su.pt"
+        if detector is None:
+            model_path = Path(
+                os.environ.get("YOLO_MODEL_PATH", ASSETS_DIR / "yolov5su.onnx")
             )
-            model = YOLO(model_path)
-    return model
+            if not model_path.is_file():
+                raise HTTPException(
+                    status_code=503,
+                    detail="Le modèle ONNX est manquant. Vérifiez le fichier yolov5su.onnx.",
+                )
+
+            session = ort.InferenceSession(
+                str(model_path),
+                providers=["CPUExecutionProvider"],
+            )
+            inputs = session.get_inputs()
+            outputs = session.get_outputs()
+            if (
+                len(inputs) != 1
+                or len(outputs) != 1
+                or len(inputs[0].shape) != 4
+                or inputs[0].shape[1] != 3
+                or not isinstance(inputs[0].shape[2], int)
+                or inputs[0].shape[2] != inputs[0].shape[3]
+            ):
+                raise RuntimeError("Le modèle ONNX doit avoir une entrée image carrée statique.")
+
+            metadata = session.get_modelmeta().custom_metadata_map
+            names_value = metadata.get("names")
+            if names_value is None:
+                raise RuntimeError("Le modèle ONNX ne contient pas les noms de classes.")
+            parsed_names = ast.literal_eval(names_value)
+            if not isinstance(parsed_names, dict):
+                raise RuntimeError("Les noms de classes du modèle ONNX sont invalides.")
+
+            detector = Detector(
+                session=session,
+                input_name=inputs[0].name,
+                output_name=outputs[0].name,
+                image_size=inputs[0].shape[2],
+                names={int(class_id): str(name) for class_id, name in parsed_names.items()},
+            )
+    return detector
 
 
-def extract_detections(result):
+def prepare_input(source_rgb: np.ndarray, image_size: int):
+    height, width = source_rgb.shape[:2]
+    scale = min(image_size / width, image_size / height)
+    resized_width = max(round(width * scale), 1)
+    resized_height = max(round(height * scale), 1)
+    pad_x = image_size - resized_width
+    pad_y = image_size - resized_height
+    left = round(pad_x / 2 - 0.1)
+    right = round(pad_x / 2 + 0.1)
+    top = round(pad_y / 2 - 0.1)
+    bottom = round(pad_y / 2 + 0.1)
+
+    resized = cv2.resize(
+        source_rgb,
+        (resized_width, resized_height),
+        interpolation=cv2.INTER_LINEAR,
+    )
+    canvas = cv2.copyMakeBorder(
+        resized,
+        top,
+        bottom,
+        left,
+        right,
+        cv2.BORDER_CONSTANT,
+        value=(114, 114, 114),
+    )
+    tensor = canvas.transpose(2, 0, 1)[None].astype(np.float32) / 255.0
+    return tensor, scale, left, top
+
+
+def non_max_suppression(boxes: np.ndarray, scores: np.ndarray, threshold: float):
+    order = np.argsort(scores)[::-1]
+    kept = []
+    areas = np.maximum(0, boxes[:, 2] - boxes[:, 0]) * np.maximum(
+        0, boxes[:, 3] - boxes[:, 1]
+    )
+
+    while order.size and len(kept) < 300:
+        current = int(order[0])
+        kept.append(current)
+        remaining = order[1:]
+        if not remaining.size:
+            break
+
+        left = np.maximum(boxes[current, 0], boxes[remaining, 0])
+        top = np.maximum(boxes[current, 1], boxes[remaining, 1])
+        right = np.minimum(boxes[current, 2], boxes[remaining, 2])
+        bottom = np.minimum(boxes[current, 3], boxes[remaining, 3])
+        intersection = np.maximum(0, right - left) * np.maximum(0, bottom - top)
+        union = areas[current] + areas[remaining] - intersection
+        overlap = np.divide(
+            intersection,
+            union,
+            out=np.zeros_like(intersection),
+            where=union > 0,
+        )
+        order = remaining[overlap <= threshold]
+    return kept
+
+
+def extract_detections(
+    prediction: np.ndarray,
+    detector_model: Detector,
+    confidence_threshold: float,
+    scale: float,
+    pad_x: int,
+    pad_y: int,
+    image_width: int,
+    image_height: int,
+):
+    predictions = prediction[0]
+    if predictions.shape[0] < predictions.shape[1]:
+        predictions = predictions.T
+
+    class_scores = predictions[:, 4:]
+    class_ids = np.argmax(class_scores, axis=1)
+    scores = class_scores[np.arange(class_scores.shape[0]), class_ids]
+    candidates = np.flatnonzero(scores >= confidence_threshold)
+    if not candidates.size:
+        return []
+
+    centers = predictions[candidates, :2]
+    sizes = predictions[candidates, 2:4]
+    boxes = np.column_stack(
+        (
+            centers[:, 0] - sizes[:, 0] / 2,
+            centers[:, 1] - sizes[:, 1] / 2,
+            centers[:, 0] + sizes[:, 0] / 2,
+            centers[:, 1] + sizes[:, 1] / 2,
+        )
+    )
+    candidate_scores = scores[candidates]
+    candidate_classes = class_ids[candidates]
+
+    kept = []
+    for class_id in np.unique(candidate_classes):
+        class_indices = np.flatnonzero(candidate_classes == class_id)
+        selected = non_max_suppression(
+            boxes[class_indices],
+            candidate_scores[class_indices],
+            threshold=0.7,
+        )
+        kept.extend(class_indices[selected].tolist())
+    kept = sorted(kept, key=lambda index: candidate_scores[index], reverse=True)[:300]
+
     rows = []
-    if result.boxes is None:
-        return rows
-
-    boxes = result.boxes
-    for coordinates, confidence, class_id in zip(
-        boxes.xyxy.cpu().tolist(),
-        boxes.conf.cpu().tolist(),
-        boxes.cls.cpu().tolist(),
-    ):
-        x1, y1, x2, y2 = (int(round(value)) for value in coordinates)
+    for index in kept:
+        x1, y1, x2, y2 = boxes[index]
+        x1 = int(round(np.clip((x1 - pad_x) / scale, 0, image_width)))
+        y1 = int(round(np.clip((y1 - pad_y) / scale, 0, image_height)))
+        x2 = int(round(np.clip((x2 - pad_x) / scale, 0, image_width)))
+        y2 = int(round(np.clip((y2 - pad_y) / scale, 0, image_height)))
         rows.append(
             {
-                "label": result.names[int(class_id)],
-                "confidence": float(confidence),
+                "label": detector_model.names[int(candidate_classes[index])],
+                "confidence": float(candidate_scores[index]),
                 "x": x1,
                 "y": y1,
                 "w": max(0, x2 - x1),
@@ -134,28 +282,21 @@ def create_plot(source_rgb, rows, filename, show_labels, show_scores, inference_
 
 def resolve_sample(name):
     samples = {
-        "rue": ("rue.jpg", "bus.jpg"),
-        "bureau": ("bureau.jpg", "zidane.jpg"),
-        "parc": ("parc.jpg", "grace_hopper.jpg"),
+        "rue": "rue.jpg",
+        "bureau": "bureau.jpg",
+        "parc": "parc.jpg",
     }
     if name not in samples:
         raise HTTPException(status_code=404, detail="Exemple introuvable.")
 
-    filename, fallback = samples[name]
-    local_path = SAMPLES_DIR / filename
+    local_path = SAMPLES_DIR / samples[name]
     if local_path.is_file():
         return local_path
 
-    if fallback == "grace_hopper.jpg":
+    if name == "parc":
         spec = importlib.util.find_spec("matplotlib")
         if spec and spec.origin:
-            sample_path = Path(spec.origin).parent / "mpl-data" / "sample_data" / fallback
-            if sample_path.is_file():
-                return sample_path
-    else:
-        spec = importlib.util.find_spec("ultralytics")
-        if spec and spec.origin:
-            sample_path = Path(spec.origin).parent / "assets" / fallback
+            sample_path = Path(spec.origin).parent / "mpl-data" / "sample_data" / "grace_hopper.jpg"
             if sample_path.is_file():
                 return sample_path
 
@@ -207,16 +348,28 @@ def detect(
     except (UnidentifiedImageError, OSError, ValueError) as error:
         raise HTTPException(status_code=400, detail="Le fichier image est invalide.") from error
 
-    detector = load_model()
+    detector_model = load_model()
+    model_input, scale, pad_x, pad_y = prepare_input(
+        source_rgb,
+        detector_model.image_size,
+    )
     started = time.perf_counter()
     with inference_lock:
-        result = detector(
-            source_rgb[:, :, ::-1].copy(),
-            conf=confidence,
-            verbose=False,
+        prediction = detector_model.session.run(
+            [detector_model.output_name],
+            {detector_model.input_name: model_input},
         )[0]
     inference_ms = (time.perf_counter() - started) * 1000
-    rows = extract_detections(result)
+    rows = extract_detections(
+        prediction,
+        detector_model,
+        confidence,
+        scale,
+        pad_x,
+        pad_y,
+        int(source_rgb.shape[1]),
+        int(source_rgb.shape[0]),
+    )
     plot = create_plot(
         source_rgb,
         rows,

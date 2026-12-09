@@ -1,7 +1,8 @@
 fastapi>=0.115,<1
 python-multipart>=0.0.18
 uvicorn>=0.30
-ultralytics
+onnxruntime>=1.18,<2
+opencv-python-headless>=4.8,<4.12
 numpy<2
 matplotlib
 Pillow
