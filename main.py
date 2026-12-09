@@ -24,7 +24,10 @@ def ouvrir_fichier():
     # Ouvrir une boite de dialogue
     image_path = filedialog.askopenfilename(
         title="Sélectionnez la 1ere image JPG ou PNG",
-        filetypes=[("Fichier image", "*.jpg;*.png")]
+        filetypes=[
+            ("Images JPEG", "*.jpg"),
+            ("Images PNG", "*.png"),
+        ]
     )
     if image_path:
         print(f"ok: {image_path}")
