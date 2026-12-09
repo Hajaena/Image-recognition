@@ -1,4 +1,7 @@
 .venv/
+.vercel/
+vercel-assets/
+_uv/
 __pycache__/
 *.py[cod]
 
