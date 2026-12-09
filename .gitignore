@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.py[cod]
+
+# Images et données locales
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.webp
+*.tif
+*.tiff
+data/
+dataset/
+datasets/
+
+# Résultats de détection et d'entraînement
+detections/
+runs/
+
+# Poids et modèles générés ou téléchargés
+*.pt
+*.pth
+*.onnx
