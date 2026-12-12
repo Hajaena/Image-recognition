@@ -425,6 +425,16 @@
       .badges { flex: 0 1 auto; gap: 5px; }
       .badge { min-height: 27px; padding: 4px 7px; font-size: 9px; }
       .badge:nth-child(3), .badge[title], .badge[aria-label="GitHub"] { display: none; }
+      .badge-label, #status-badge-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+      .statusbar { display: none; }
       .card { padding: 12px; border-radius: 9px; }
       .card-title { margin-bottom: 9px; font-size: 13px; }
       .drop-zone { min-height: 165px; }
@@ -482,11 +492,11 @@
       </div>
     </div>
     <div class="badges">
-      <span class="badge gray">
+      <span class="badge gray" aria-label="Matplotlib/Web">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-        Matplotlib/Web
+        <span class="badge-label">Matplotlib/Web</span>
       </span>
-      <span class="badge green hidden" id="status-badge">
+      <span class="badge green hidden" id="status-badge" role="status" aria-live="polite">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
         <span id="status-badge-text"></span>
       </span>
