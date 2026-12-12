@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7f5">
-  <title>Image-recognition — Détection d'objets</title>
+  <title>Image-recognition : Détection d'objets</title>
   <style>
     :root {
       color-scheme: light;
@@ -26,7 +26,7 @@
     * { box-sizing: border-box; }
 
     body {
-      min-width: 360px;
+      min-width: 320px;
       min-height: 100vh;
       margin: 0;
       background: var(--background);
@@ -94,6 +94,9 @@
     .badge.green { color: #327a56; background: #f0f9f3; border-color: #bfe3cc; }
     .badge.orange { color: #ad5927; background: #fff4ec; border-color: #f1d5c4; }
     .badge.gray { background: #f8fafb; }
+    .badge svg { width: 14px; height: 14px; flex: 0 0 auto; }
+    .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+    .icon-button svg { width: 16px; height: 16px; flex: 0 0 auto; }
 
     main { padding: 16px 18px 10px; }
 
@@ -104,11 +107,19 @@
     }
 
     .hidden { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 
-    .home-grid, .result-grid {
+    .home-grid {
       display: grid;
       min-height: calc(100vh - 143px);
       grid-template-columns: minmax(430px, 0.79fr) minmax(540px, 1.21fr);
+      gap: 17px;
+    }
+
+    .result-grid {
+      display: flex;
+      min-height: calc(100vh - 143px);
+      flex-direction: column;
       gap: 17px;
     }
 
@@ -121,8 +132,10 @@
 
     .result-left {
       display: grid;
-      min-height: 0;
-      grid-template-rows: minmax(175px, 0.67fr) minmax(390px, 1.33fr);
+      min-height: 390px;
+      flex: 1;
+      grid-template-columns: minmax(240px, 0.65fr) minmax(0, 1.35fr);
+      grid-template-rows: minmax(0, 1fr);
       gap: 17px;
     }
 
@@ -169,7 +182,8 @@
     }
 
     .drop-zone.dragging { background: #e3f3e8; border-color: var(--green); }
-    .drop-zone svg { width: 55px; height: 55px; margin-bottom: 4px; color: #778696; }
+    #upload-empty { display: flex; width: 100%; flex-direction: column; align-items: center; justify-content: center; }
+    .drop-zone #upload-empty > svg { width: 55px; height: 55px; margin-bottom: 4px; color: #778696; }
     .drop-zone strong { font-size: 17px; }
     .drop-zone .sub { margin-top: 5px; color: var(--muted); font-size: 12px; }
     .open-button, .primary-button {
@@ -183,10 +197,21 @@
       font-weight: 650;
     }
 
-    .open-button { margin-top: 10px; }
+    .open-button { min-height: 34px; margin-top: 10px; padding: 7px 13px; font-size: 12px; }
+    .open-button svg { width: 15px; height: 15px; margin: 0; color: currentColor; }
     .open-button:hover, .primary-button:hover:not(:disabled) { background: var(--green-dark); }
     .link-button { margin-top: 6px; padding: 2px; color: var(--muted); background: none; border: 0; font-size: 11px; }
     .format-note, .hint { margin: 7px 0 0; color: var(--muted); font-size: 10px; text-align: center; }
+    .selected-upload { position: relative; display: none; width: 100%; height: 100%; min-height: 174px; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 12px; }
+    .selected-upload img { display: block; width: 100%; height: 100%; min-height: 125px; max-height: 230px; object-fit: contain; }
+    .selected-upload-name { max-width: 100%; overflow: hidden; color: var(--text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .selected-upload-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .selected-upload-actions button { min-height: 34px; padding: 6px 11px; }
+    .remove-image { color: #a33838; background: white; border: 1px solid #e6c6c6; border-radius: 7px; font-size: 12px; font-weight: 600; }
+    .remove-image:hover { background: #fff5f5; }
+    .replace-image { display: inline-flex; align-items: center; gap: 6px; color: white; background: var(--green); border: 0; border-radius: 7px; font-size: 12px; font-weight: 600; }
+    .replace-image:hover { background: var(--green-dark); }
+    .replace-image svg, .remove-image svg { width: 15px; height: 15px; }
 
     .field-row { display: flex; align-items: center; gap: 12px; margin: 4px 0 9px; }
     .field-row label { flex: 0 0 auto; font-size: 12px; }
@@ -226,6 +251,7 @@
     .preview-image { display: none; max-width: 100%; max-height: 100%; object-fit: contain; }
     .examples-title { margin: 12px 0 7px; font-size: 12px; font-weight: 650; }
     .sample-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .mobile-examples { display: none; }
     .sample-card {
       display: flex;
       min-width: 0;
@@ -241,7 +267,8 @@
     }
     .sample-card:hover { border-color: #9dc9ac; box-shadow: 0 2px 7px rgb(34 66 48 / 8%); }
     .sample-card img, .sample-placeholder { width: 46px; height: 42px; flex: 0 0 46px; object-fit: cover; border-radius: 5px; background: #eaf3ed; }
-    .sample-placeholder { display: grid; place-items: center; color: var(--green); font-size: 20px; }
+    .sample-placeholder { display: grid; place-items: center; color: var(--green); }
+    .sample-placeholder svg { width: 22px; height: 22px; }
     .sample-card strong { display: block; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
     .sample-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
 
@@ -268,7 +295,7 @@
       font-weight: 600;
     }
     .secondary-button:hover { background: #f7faf8; border-color: #a9cbb4; }
-    .plot-card { min-height: 0; }
+    .plot-card { min-height: 400px; flex: 1; }
     .plot-frame {
       display: grid;
       min-height: 300px;
@@ -281,7 +308,8 @@
     }
     .plot-image { display: block; max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .18s ease; }
     .plot-toolbar { display: flex; height: 34px; align-items: center; gap: 3px; padding: 3px 6px; background: #eef1f4; border-radius: 0 0 7px 7px; }
-    .tool-button { width: 27px; height: 26px; padding: 0; color: #56616c; background: transparent; border: 0; border-radius: 4px; font-size: 16px; font-weight: 650; }
+    .tool-button { display: grid; width: 32px; height: 30px; padding: 0; place-items: center; color: #56616c; background: transparent; border: 0; border-radius: 4px; }
+    .tool-button svg { width: 17px; height: 17px; }
     .tool-button:hover { color: #111827; background: #dce2e8; }
     .toolbar-separator { width: 1px; height: 19px; margin: 0 4px; background: #cfd5dc; }
     .statusbar {
@@ -294,24 +322,55 @@
     }
 
     @media (max-width: 1050px) {
-      .topbar { align-items: flex-start; flex-direction: column; gap: 10px; }
-      .badges { justify-content: flex-start; }
-      .home-grid, .result-grid { grid-template-columns: minmax(0, 1fr); }
+      .topbar { align-items: center; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 10px 18px; }
+      .badges { margin-left: auto; justify-content: flex-end; }
+      .home-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .result-grid { gap: 12px; }
       .screen, .home-grid, .result-grid { min-height: auto; }
-      .left-stack, .result-left { grid-template-rows: auto auto; }
-      .preview-stage, .plot-frame { min-height: 440px; }
+      .left-stack { grid-template-rows: auto auto; gap: 12px; }
+      .result-left { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; gap: 12px; }
+      .pick-card, .settings-card, .result-left > .card { overflow: visible; }
+      .preview-card { display: none; }
+      .mobile-examples { display: block; margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
+      #drop-zone.has-image #upload-empty { display: none; }
+      #drop-zone.has-image .selected-upload { display: flex; }
+      .selected-upload img { width: min(100%, 520px); height: auto; min-height: 0; max-height: none; }
+      .preview-stage, .plot-frame { min-height: clamp(300px, 52vw, 500px); }
+      .plot-card { min-height: 520px; }
     }
     @media (max-width: 620px) {
-      main { padding: 10px; }
-      .topbar { padding: 12px; }
-      .brand { min-width: 0; }
-      .badge { font-size: 9px; }
-      .sample-row { grid-template-columns: 1fr; }
-      .sample-card { min-height: 52px; }
-      .checks { gap: 9px; }
-      .preview-stage, .plot-frame { min-height: 300px; }
+      body { min-width: 320px; }
+      main { padding: 8px; }
+      .topbar { padding: 12px 10px; gap: 9px; }
+      .brand { min-width: 0; gap: 9px; }
+      .logo { width: 36px; height: 36px; flex-basis: 36px; }
+      .brand h1 { font-size: 16px; }
+      .brand p { max-width: 245px; font-size: 11px; }
+      .badges { flex: 0 1 auto; gap: 5px; }
+      .badge { min-height: 27px; padding: 4px 7px; font-size: 9px; }
+      .badge:nth-child(3), .badge[title], .badge[aria-label="GitHub"] { display: none; }
+      .card { padding: 12px; border-radius: 9px; }
+      .card-title { margin-bottom: 9px; font-size: 13px; }
+      .drop-zone { min-height: 165px; }
+      .drop-zone strong { font-size: 15px; }
+      .drop-zone .sub { font-size: 11px; }
+      .format-note, .hint { font-size: 10px; line-height: 1.4; }
+      .field-row { align-items: flex-start; flex-direction: column; gap: 6px; }
+      .range-label { align-items: flex-start; font-size: 11px; }
+      .checks { gap: 9px 14px; }
+      .preview-card, .plot-card { min-height: 0; }
+      .preview-stage, .plot-frame { min-height: clamp(220px, 72vw, 330px); }
+      .empty-state { padding: 12px; }
+      .empty-state svg { width: 100px; height: 84px; }
+      .empty-state h2 { font-size: 17px; }
+      .sample-row { display: flex; overflow-x: auto; padding-bottom: 3px; scroll-snap-type: x mandatory; }
+      .sample-card { min-width: 175px; min-height: 54px; scroll-snap-align: start; }
       .result-actions { grid-template-columns: 1fr; }
       .table-head, .detection-row { grid-template-columns: minmax(90px, 0.4fr) minmax(0, 1fr); }
+      .table-head { font-size: 10px; }
+      .result-left { gap: 10px; }
+      .plot-toolbar { height: auto; min-height: 36px; flex-wrap: wrap; justify-content: center; }
+      .statusbar { padding: 7px 10px; line-height: 1.45; }
     }
   </style>
 </head>
@@ -331,12 +390,21 @@
       </div>
     </div>
     <div class="badges">
-      <span class="badge green">◉ <span id="model-status">Modèle : YOLOv5su</span></span>
-      <span class="badge orange">♨ Moteur : PyTorch</span>
-      <span class="badge gray">▣ Interface : Matplotlib &amp; Web</span>
-      <span class="badge green hidden" id="status-badge">✓ <span id="status-badge-text"></span></span>
-      <span class="badge gray" title="Choisissez une image, ajustez le seuil et lancez la détection." aria-label="Aide">?</span>
-      <a class="badge gray" href="https://github.com/Hajaena/Image-recognition" target="_blank" rel="noopener" aria-label="GitHub">&lt;/&gt;</a>
+      <span class="badge gray">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        Interface : Matplotlib &amp; Web
+      </span>
+      <span class="badge green hidden" id="status-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+        <span id="status-badge-text"></span>
+      </span>
+      <span class="badge gray" title="Choisissez une image, ajustez le seuil et lancez la détection." aria-label="Aide">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.1 1-1.9 1.4-1.9 3M12 17.5v.1"/></svg>
+        <span class="sr-only">Aide</span>
+      </span>
+      <a class="badge gray" href="https://github.com/Hajaena/Image-recognition" target="_blank" rel="noopener" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.68-3.76-1.32-3.76-1.32-.5-1.3-1.24-1.65-1.24-1.65-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.69 2.1 3.6 1.49.1-.72.39-1.2.7-1.48-2.48-.28-5.08-1.24-5.08-5.5 0-1.22.44-2.22 1.15-3-.12-.29-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.44 3.04-1.14 3.04-1.14.61 1.54.23 2.67.11 2.96.72.78 1.15 1.78 1.15 3 0 4.27-2.6 5.22-5.09 5.5.4.34.75 1.02.75 2.06v3.08c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg>
+      </a>
     </div>
   </header>
 
@@ -349,17 +417,36 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m5 17 5-5 3 3 2-2 4 4"/></svg>
               Sélectionner une image
             </h2>
-            <div class="drop-zone" id="drop-zone" role="button" tabindex="0">
-              <svg viewBox="0 0 72 72" fill="none" aria-hidden="true">
-                <path d="M20 8h21l15 15v27a5 5 0 0 1-5 5H20a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
-                <path d="M40 9v15h15M22 44l9-10 7 7 5-6 9 10" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="53" cy="54" r="13" fill="#e1f4e8" stroke="#75bf8b" stroke-width="3"/>
-                <path d="M53 47v14M46 54h14" stroke="#45a66a" stroke-width="3" stroke-linecap="round"/>
-              </svg>
-              <strong>Glisser-déposer une image ici</strong>
-              <span class="sub">ou cliquez pour parcourir vos fichiers (.jpg, .png, .jpeg)</span>
-              <button class="open-button" id="open-image">▱ &nbsp;Ouvrir une image</button>
-              <button class="link-button" id="browse-link">ou Sélectionner un fichier…</button>
+            <div class="drop-zone" id="drop-zone" role="group" aria-label="Sélectionner ou déposer une image" tabindex="0">
+              <div id="upload-empty">
+                <svg viewBox="0 0 72 72" fill="none" aria-hidden="true">
+                  <path d="M20 8h21l15 15v27a5 5 0 0 1-5 5H20a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5Z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+                  <path d="M40 9v15h15M22 44l9-10 7 7 5-6 9 10" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="53" cy="54" r="13" fill="#e1f4e8" stroke="#75bf8b" stroke-width="3"/>
+                  <path d="M53 47v14M46 54h14" stroke="#45a66a" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+                <strong>Glisser-déposer une image ici</strong>
+                <span class="sub">ou cliquez pour parcourir vos fichiers (.jpg, .png, .jpeg)</span>
+                <button class="open-button icon-button" id="open-image">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+                  Ouvrir une image
+                </button>
+                <button class="link-button" id="browse-link">ou Sélectionner un fichier…</button>
+              </div>
+              <div class="selected-upload" id="selected-upload">
+                <img id="upload-preview" alt="Aperçu de l’image sélectionnée">
+                <span class="selected-upload-name" id="selected-upload-name"></span>
+                <div class="selected-upload-actions">
+                  <button class="replace-image" id="replace-image">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+                    Changer
+                  </button>
+                  <button class="remove-image icon-button" id="remove-image">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+                    Retirer
+                  </button>
+                </div>
+              </div>
               <input id="image-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
             </div>
             <p class="format-note">Format supporté : JPG, PNG • Taille max conseillée : 12 Mo</p>
@@ -384,8 +471,28 @@
               <label><input id="show-scores" type="checkbox"> Afficher les scores (%)</label>
             </div>
             <label class="matplotlib-check"><input id="use-matplotlib" type="checkbox" checked> Utiliser Matplotlib pour l'affichage</label>
-            <button class="primary-button" id="detect-button" disabled>▶ &nbsp;Lancer la détection YOLOv5</button>
+            <button class="primary-button icon-button" id="detect-button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z"/></svg>
+              <span id="detect-button-label">Lancer la détection YOLOv5</span>
+            </button>
             <p class="hint" id="hint">Veuillez d'abord choisir une image</p>
+            <div class="mobile-examples">
+              <p class="examples-title">Exemples d'images d'essai (cliquez pour tester) :</p>
+              <div class="sample-row">
+                <button class="sample-card" data-sample="rue">
+                  <img src="/api/examples/rue" alt="">
+                  <span><strong>Rue / Circulation</strong><small>(rue.jpg)</small></span>
+                </button>
+                <button class="sample-card" data-sample="bureau">
+                  <img src="/api/examples/bureau" alt="">
+                  <span><strong>Intérieur / Bureau</strong><small>(bureau.jpg)</small></span>
+                </button>
+                <button class="sample-card" data-sample="parc">
+                  <img src="/api/examples/parc" alt="">
+                  <span><strong>Nature / Animaux</strong><small>(parc.jpg)</small></span>
+                </button>
+              </div>
+            </div>
           </article>
         </div>
 
@@ -431,6 +538,25 @@
 
     <section class="screen hidden" id="result-screen">
       <div class="result-grid">
+        <article class="card plot-card">
+          <h2 class="card-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19V5M3 19h18"/><path d="m6 15 4-5 3 3 6-7"/></svg>
+            Résultat de la détection : Matplotlib View
+          </h2>
+          <div class="plot-frame" id="plot-frame">
+            <img class="plot-image" id="plot-image" alt="Résultat de la détection YOLOv5">
+          </div>
+          <div class="plot-toolbar" aria-label="Outils du graphique">
+            <button class="tool-button" title="Accueil" aria-label="Accueil" id="chart-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 11 9-8 9 8M5 10v10h14V10M9 20v-6h6v6"/></svg></button>
+            <button class="tool-button" title="Précédent" aria-label="Précédent" id="chart-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button class="tool-button" title="Suivant" aria-label="Suivant" id="chart-forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 18 6-6-6-6"/></svg></button>
+            <span class="toolbar-separator"></span>
+            <button class="tool-button" title="Zoom avant" aria-label="Zoom avant" id="chart-zoom-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M16 16l5 5M10.8 8v5.6M8 10.8h5.6"/></svg></button>
+            <button class="tool-button" title="Zoom arrière" aria-label="Zoom arrière" id="chart-zoom-out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M16 16l5 5M8 10.8h5.6"/></svg></button>
+            <button class="tool-button" title="Réinitialiser le zoom" aria-label="Réinitialiser le zoom" id="chart-reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
+            <button class="tool-button" title="Télécharger l'image annotée" aria-label="Télécharger l'image annotée" id="chart-save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></button>
+          </div>
+        </article>
         <div class="result-left">
           <article class="card">
             <h2 class="card-title">
@@ -450,38 +576,28 @@
             <div class="table-head"><span>Label</span><span>Mesures/coordonnées x, y, w, h</span></div>
             <div class="detection-list" id="detection-list"></div>
             <div class="result-actions">
-              <button class="secondary-button" id="save-image">▣ &nbsp;Sauvegarder l'image annotée</button>
+              <button class="secondary-button icon-button" id="save-image">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h12l4 4v14H5z"/><path d="M8 3v6h9V3M8 21v-8h9v8"/></svg>
+                Sauvegarder l'image annotée
+              </button>
               <div class="export-wrap">
-                <button class="secondary-button" id="export-data">▤ &nbsp;Exporter les données (CSV/JSON)</button>
+                <button class="secondary-button icon-button" id="export-data">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>
+                  Exporter les données (CSV/JSON)
+                </button>
                 <div class="export-menu hidden" id="export-menu">
                   <button data-format="csv">Exporter en CSV</button>
                   <button data-format="json">Exporter en JSON</button>
                 </div>
               </div>
             </div>
-            <button class="primary-button" id="new-image">▱ &nbsp;Ouvrir une autre image</button>
+            <button class="primary-button icon-button" id="new-image">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+              Ouvrir une autre image
+            </button>
           </article>
         </div>
 
-        <article class="card plot-card">
-          <h2 class="card-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19V5M3 19h18"/><path d="m6 15 4-5 3 3 6-7"/></svg>
-            Résultat de la détection — Matplotlib View
-          </h2>
-          <div class="plot-frame" id="plot-frame">
-            <img class="plot-image" id="plot-image" alt="Résultat de la détection YOLOv5">
-          </div>
-          <div class="plot-toolbar" aria-label="Outils du graphique">
-            <button class="tool-button" title="Accueil" id="chart-home">⌂</button>
-            <button class="tool-button" title="Précédent" id="chart-back">←</button>
-            <button class="tool-button" title="Suivant" id="chart-forward">→</button>
-            <span class="toolbar-separator"></span>
-            <button class="tool-button" title="Zoom avant" id="chart-zoom-in">⊕</button>
-            <button class="tool-button" title="Zoom arrière" id="chart-zoom-out">⊖</button>
-            <button class="tool-button" title="Réinitialiser le zoom" id="chart-reset">☷</button>
-            <button class="tool-button" title="Télécharger l'image annotée" id="chart-save">▣</button>
-          </div>
-        </article>
       </div>
     </section>
   </main>
@@ -531,6 +647,8 @@
         return;
       }
       state.file = file;
+      state.uploadFile = null;
+      state.data = null;
       $("detect-button").disabled = false;
       $("hint").textContent = `Image prête : ${file.name}`;
       setStatus(`Image sélectionnée : ${file.name}`);
@@ -540,6 +658,29 @@
       state.previewUrl = URL.createObjectURL(file);
       preview.src = state.previewUrl;
       preview.style.display = "block";
+      $("upload-preview").src = state.previewUrl;
+      $("selected-upload-name").textContent = file.name;
+      $("drop-zone").classList.add("has-image");
+    }
+
+    function removeSelectedImage() {
+      state.file = null;
+      state.uploadFile = null;
+      state.data = null;
+      $("detect-button").disabled = true;
+      $("hint").textContent = "Veuillez d'abord choisir une image";
+      $("preview-image").removeAttribute("src");
+      $("preview-image").style.display = "none";
+      $("empty-state").classList.remove("hidden");
+      $("upload-preview").removeAttribute("src");
+      $("selected-upload-name").textContent = "";
+      $("drop-zone").classList.remove("has-image");
+      $("image-input").value = "";
+      if (state.previewUrl) {
+        URL.revokeObjectURL(state.previewUrl);
+        state.previewUrl = null;
+      }
+      setStatus("Prêt");
     }
 
     async function exampleFile(name) {
@@ -623,7 +764,7 @@
       if (!state.file) return;
       const button = $("detect-button");
       button.disabled = true;
-      button.textContent = "Détection en cours…";
+      $("detect-button-label").textContent = "Détection en cours…";
       setStatus("Chargement du modèle et analyse de l'image…", "busy");
       try {
         state.uploadFile = await prepareUpload(state.file);
@@ -639,14 +780,13 @@
         fillDetections(result);
         $("home-screen").classList.add("hidden");
         $("result-screen").classList.remove("hidden");
-        $("model-status").textContent = "Modèle : YOLOv5su (Chargé)";
         setStatus(`Détection terminée en ${Number(result.inference_ms).toFixed(0)} ms`);
       } catch (error) {
         window.alert(error.message || "Une erreur est survenue pendant la détection.");
         setStatus("La détection n'a pas pu aboutir", "error");
       } finally {
         button.disabled = !state.file;
-        button.textContent = "▶  Lancer la détection YOLOv5";
+        $("detect-button-label").textContent = "Lancer la détection YOLOv5";
       }
     }
 
@@ -753,9 +893,14 @@
       if (!event.target.closest("button")) openPicker();
     });
     $("drop-zone").addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") openPicker();
+      if (event.target === $("drop-zone") && (event.key === "Enter" || event.key === " ")) openPicker();
     });
-    $("image-input").addEventListener("change", (event) => acceptFile(event.target.files[0]));
+    $("replace-image").addEventListener("click", (event) => { event.stopPropagation(); openPicker(); });
+    $("remove-image").addEventListener("click", (event) => { event.stopPropagation(); removeSelectedImage(); });
+    $("image-input").addEventListener("change", (event) => {
+      acceptFile(event.target.files[0]);
+      event.target.value = "";
+    });
     $("drop-zone").addEventListener("dragover", (event) => {
       event.preventDefault();
       $("drop-zone").classList.add("dragging");
@@ -810,7 +955,7 @@
       image.addEventListener("error", () => {
         image.replaceWith(Object.assign(document.createElement("span"), {
           className: "sample-placeholder",
-          textContent: "▧"
+          innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>'
         }));
       });
     });
