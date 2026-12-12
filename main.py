@@ -623,11 +623,10 @@ class ImageRecognitionApp:
         page.pack(fill="both", expand=True)
         page.grid_columnconfigure(0, weight=4, minsize=470)
         page.grid_columnconfigure(1, weight=6, minsize=570)
-        page.grid_rowconfigure(0, weight=4)
-        page.grid_rowconfigure(1, weight=6)
+        page.grid_rowconfigure(0, weight=1)
 
         left = tk.Frame(page, bg=BACKGROUND)
-        left.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(9, 0))
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 9))
         left.grid_columnconfigure(0, weight=1)
         left.grid_rowconfigure(0, weight=3)
         left.grid_rowconfigure(1, weight=7)
@@ -645,7 +644,7 @@ class ImageRecognitionApp:
         self._build_detection_table(detections_body)
 
         plot_panel, plot_body = self._card(page, "Résultat de la détection : Matplotlib View", "chart")
-        plot_panel.grid(row=0, column=0, columnspan=2, sticky="nsew")
+        plot_panel.grid(row=0, column=1, sticky="nsew", padx=(9, 0))
         plot_body.grid_rowconfigure(0, weight=1)
         plot_body.grid_columnconfigure(0, weight=1)
         self._build_result_plot(plot_body)
