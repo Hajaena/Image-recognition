@@ -1,6 +1,7 @@
 import csv
 import importlib.util
 import json
+import math
 import threading
 import time
 import tkinter as tk
@@ -52,7 +53,7 @@ class ImageRecognitionApp:
             self.drag_and_drop_available = False
             self.style = self.root.style
 
-        self.root.title("Image-recognition — Détection d'objets (YOLOv5)")
+        self.root.title("Image-recognition : Détection d'objets (YOLOv5)")
         self.root.geometry("1360x820")
         self.root.minsize(1100, 700)
         self.root.configure(bg=BACKGROUND)
@@ -76,7 +77,6 @@ class ImageRecognitionApp:
         self.use_matplotlib = tk.BooleanVar(value=True)
         self.confidence_text = tk.StringVar(value="Seuil de confiance (Confidence Threshold) : 0.45")
         self.status_text = tk.StringVar(value="Prêt • Sélectionnez une image pour commencer")
-        self.model_status = tk.StringVar(value="Modèle : YOLOv5su")
 
         self._build_header()
         self.content = tk.Frame(self.root, bg=BACKGROUND)
@@ -92,15 +92,7 @@ class ImageRecognitionApp:
         header.grid_columnconfigure(1, weight=1)
         header.grid_propagate(False)
 
-        logo = tk.Label(
-            header,
-            text="▧",
-            font=("Arial", 21, "bold"),
-            fg=GREEN,
-            bg="#e8f5ed",
-            width=2,
-            height=1,
-        )
+        logo = self._icon(header, "image", GREEN, size=40, background="#e8f5ed")
         logo.grid(row=0, column=0, padx=(18, 12), pady=15)
 
         brand = tk.Frame(header, bg=WHITE)
@@ -123,8 +115,6 @@ class ImageRecognitionApp:
 
         badges = tk.Frame(header, bg=WHITE)
         badges.grid(row=0, column=2, padx=(8, 18))
-        self._badge(badges, "Modèle : YOLOv5su", "#eaf7ef", "#327a56")
-        self._badge(badges, "Moteur : PyTorch", "#fff3eb", "#ad5927")
         self._badge(badges, "Interface : Tkinter & Matplotlib", "#f0f4f8", "#526273")
         self.status_badge = self._badge(badges, "Statut : Prêt", "#eaf7ef", "#327a56")
 
@@ -156,11 +146,59 @@ class ImageRecognitionApp:
         ).pack(fill="both", padx=18)
 
     @staticmethod
-    def _card(parent, title, icon=""):
+    def _icon(parent, name, color=MUTED, size=18, background=WHITE):
+        scale = size / 24
+        canvas = tk.Canvas(
+            parent,
+            width=size,
+            height=size,
+            bg=background,
+            highlightthickness=0,
+            bd=0,
+        )
+        width = max(1, scale * 1.8)
+
+        def line(*points):
+            canvas.create_line(
+                *[point * scale for point in points],
+                fill=color,
+                width=width,
+                capstyle=tk.ROUND,
+                joinstyle=tk.ROUND,
+            )
+
+        if name == "image":
+            canvas.create_rectangle(3 * scale, 4 * scale, 21 * scale, 20 * scale, outline=color, width=width)
+            canvas.create_oval(7 * scale, 7 * scale, 10 * scale, 10 * scale, outline=color, width=width)
+            line(4, 17, 9, 12, 13, 16, 16, 13, 20, 17)
+        elif name == "settings":
+            canvas.create_oval(7 * scale, 7 * scale, 17 * scale, 17 * scale, outline=color, width=width)
+            canvas.create_oval(10 * scale, 10 * scale, 14 * scale, 14 * scale, outline=color, width=width)
+            for angle in range(0, 360, 45):
+                radians = math.radians(angle)
+                line(
+                    12 + 7 * math.cos(radians),
+                    12 + 7 * math.sin(radians),
+                    12 + 9 * math.cos(radians),
+                    12 + 9 * math.sin(radians),
+                )
+        elif name == "file":
+            canvas.create_rectangle(5 * scale, 3 * scale, 19 * scale, 21 * scale, outline=color, width=width)
+            line(8, 9, 16, 9)
+            line(8, 13, 16, 13)
+            line(8, 17, 14, 17)
+        elif name == "chart":
+            line(3, 20, 3, 4)
+            line(3, 20, 21, 20)
+            line(6, 16, 10, 11, 14, 14, 19, 7)
+        return canvas
+
+    @staticmethod
+    def _card(parent, title, icon="image"):
         panel = tk.Frame(parent, bg=WHITE, highlightbackground=BORDER, highlightthickness=1)
         heading = tk.Frame(panel, bg=WHITE)
         heading.pack(fill="x", padx=16, pady=(13, 9))
-        tk.Label(heading, text=icon, font=("Arial", 12), fg=MUTED, bg=WHITE).pack(side="left", padx=(0, 7))
+        ImageRecognitionApp._icon(heading, icon).pack(side="left", padx=(0, 7))
         tk.Label(heading, text=title, font=("Arial", 12, "bold"), fg=TEXT, bg=WHITE).pack(side="left")
         body = tk.Frame(panel, bg=WHITE)
         body.pack(fill="both", expand=True, padx=16, pady=(0, 14))
@@ -180,15 +218,15 @@ class ImageRecognitionApp:
         left.grid_rowconfigure(0, weight=4)
         left.grid_rowconfigure(1, weight=5)
 
-        select_panel, select_body = self._card(left, "Sélectionner une image", "▧")
+        select_panel, select_body = self._card(left, "Sélectionner une image", "image")
         select_panel.grid(row=0, column=0, sticky="nsew", pady=(0, 9))
         self._build_image_picker(select_body)
 
-        settings_panel, settings_body = self._card(left, "Paramètres du modèle", "⚙")
+        settings_panel, settings_body = self._card(left, "Paramètres du modèle", "settings")
         settings_panel.grid(row=1, column=0, sticky="nsew", pady=(0, 0))
         self._build_settings(settings_body)
 
-        preview_panel, preview_body = self._card(page, "Aperçu de l'image", "▧")
+        preview_panel, preview_body = self._card(page, "Aperçu de l'image", "image")
         preview_panel.grid(row=0, column=1, sticky="nsew", padx=(9, 0))
         preview_body.grid_rowconfigure(0, weight=1)
         preview_body.grid_columnconfigure(0, weight=1)
@@ -224,7 +262,7 @@ class ImageRecognitionApp:
         contents = tk.Frame(drop, bg=PALE_GREEN)
         drop_window = drop.create_window(0, 0, window=contents)
 
-        tk.Label(contents, text="▧", font=("Arial", 35), fg="#778696", bg=PALE_GREEN).pack(pady=(4, 0))
+        self._icon(contents, "image", "#778696", size=42, background=PALE_GREEN).pack(pady=(4, 0))
         tk.Label(contents, text=top_text, font=("Arial", 15, "bold"), fg=TEXT, bg=PALE_GREEN).pack(pady=(3, 1))
         tk.Label(
             contents,
@@ -235,7 +273,7 @@ class ImageRecognitionApp:
         ).pack(pady=(0, 10))
         open_button = ttk.Button(
             contents,
-            text="▱  Ouvrir une image",
+            text="Ouvrir une image",
             bootstyle="success",
             command=self.open_image,
         )
@@ -321,7 +359,7 @@ class ImageRecognitionApp:
 
         self.detect_button = ttk.Button(
             parent,
-            text="▶  Lancer la détection YOLOv5",
+            text="Lancer la détection YOLOv5",
             bootstyle="success",
             command=self.start_detection,
             state="disabled",
@@ -361,22 +399,28 @@ class ImageRecognitionApp:
             card.grid_columnconfigure(1, weight=1)
             card.bind("<Button-1>", lambda _event, image=path: self._select_image(image) if image else self.open_image())
 
-            thumbnail = tk.Label(card, text="▧", font=("Arial", 18), fg=GREEN, bg=PALE_GREEN, width=4, height=2)
+            thumbnail = tk.Frame(card, bg=PALE_GREEN, width=48, height=42)
             thumbnail.grid(row=0, column=0, rowspan=2, padx=7, pady=6)
+            thumbnail.grid_propagate(False)
+            self._icon(thumbnail, "image", GREEN, size=24, background=PALE_GREEN).place(
+                relx=0.5, rely=0.5, anchor="center"
+            )
             if path:
                 try:
                     image = Image.open(path).convert("RGB")
                     image = ImageOps.fit(image, (48, 42))
                     photo = ImageTk.PhotoImage(image)
                     self.sample_photos.append(photo)
-                    thumbnail.configure(image=photo, text="", width=48, height=42)
+                    for child in thumbnail.winfo_children():
+                        child.destroy()
+                    tk.Label(thumbnail, image=photo, bg=PALE_GREEN).place(relx=0.5, rely=0.5, anchor="center")
                 except OSError:
                     pass
             title = tk.Label(card, text=label, font=("Arial", 9, "bold"), fg=TEXT, bg=WHITE, anchor="w")
             title.grid(row=0, column=1, sticky="sw", pady=(8, 0))
             sub = tk.Label(card, text=f"({filename})", font=("Arial", 8), fg=MUTED, bg=WHITE, anchor="w")
             sub.grid(row=1, column=1, sticky="nw", pady=(0, 8))
-            for widget in (thumbnail, title, sub):
+            for widget in (thumbnail, *thumbnail.winfo_children(), title, sub):
                 widget.bind(
                     "<Button-1>",
                     lambda _event, image=path: self._select_image(image) if image else self.open_image(),
@@ -417,7 +461,21 @@ class ImageRecognitionApp:
                 canvas.create_text(width / 2, height / 2, text=f"Impossible d'ouvrir l'image : {error}", fill=MUTED)
             return
 
-        canvas.create_text(width / 2, height / 2 - 45, text="▧", font=("Arial", 62), fill="#8292a2")
+        center_x = width / 2
+        center_y = height / 2 - 45
+        canvas.create_rectangle(center_x - 27, center_y - 20, center_x + 27, center_y + 20, outline="#8292a2", width=2)
+        canvas.create_oval(center_x - 15, center_y - 12, center_x - 8, center_y - 5, outline="#8292a2", width=2)
+        canvas.create_line(
+            center_x - 24, center_y + 14,
+            center_x - 8, center_y - 3,
+            center_x + 1, center_y + 8,
+            center_x + 10, center_y,
+            center_x + 24, center_y + 14,
+            fill="#8292a2",
+            width=2,
+            capstyle=tk.ROUND,
+            joinstyle=tk.ROUND,
+        )
         canvas.create_text(
             width / 2,
             height / 2 + 38,
@@ -535,7 +593,7 @@ class ImageRecognitionApp:
         return rows
 
     def _show_detection_error(self, error):
-        self.detect_button.configure(state="normal", text="▶  Lancer la détection YOLOv5")
+        self.detect_button.configure(state="normal", text="Lancer la détection YOLOv5")
         self.status_badge.configure(text="Statut : Erreur", bg="#fdecec", fg="#a33838")
         self.status_text.set("La détection n'a pas pu aboutir")
         messagebox.showerror(
@@ -565,34 +623,35 @@ class ImageRecognitionApp:
         page.pack(fill="both", expand=True)
         page.grid_columnconfigure(0, weight=4, minsize=470)
         page.grid_columnconfigure(1, weight=6, minsize=570)
-        page.grid_rowconfigure(0, weight=1)
+        page.grid_rowconfigure(0, weight=4)
+        page.grid_rowconfigure(1, weight=6)
 
         left = tk.Frame(page, bg=BACKGROUND)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 9))
+        left.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(9, 0))
         left.grid_columnconfigure(0, weight=1)
         left.grid_rowconfigure(0, weight=3)
         left.grid_rowconfigure(1, weight=7)
 
-        info_panel, info_body = self._card(left, "Informations fichier", "▤")
+        info_panel, info_body = self._card(left, "Informations fichier", "file")
         info_panel.grid(row=0, column=0, sticky="nsew", pady=(0, 9))
         self._build_file_info(info_body)
 
         detections_panel, detections_body = self._card(
             left,
             f"Objets détectés ({len(self.result_rows)} trouvés)",
-            "⚙",
+            "settings",
         )
         detections_panel.grid(row=1, column=0, sticky="nsew")
         self._build_detection_table(detections_body)
 
-        plot_panel, plot_body = self._card(page, "Résultat de la détection — Matplotlib View", "⌁")
-        plot_panel.grid(row=0, column=1, sticky="nsew", padx=(9, 0))
+        plot_panel, plot_body = self._card(page, "Résultat de la détection : Matplotlib View", "chart")
+        plot_panel.grid(row=0, column=0, columnspan=2, sticky="nsew")
         plot_body.grid_rowconfigure(0, weight=1)
         plot_body.grid_columnconfigure(0, weight=1)
         self._build_result_plot(plot_body)
 
     def _build_file_info(self, parent):
-        image_name = self.image_path.name if self.image_path else "—"
+        image_name = self.image_path.name if self.image_path else "Non disponible"
         values = (
             ("Nom :", image_name),
             ("Résolution :", f"{self.image_size[0]} × {self.image_size[1]} px"),
@@ -650,19 +709,19 @@ class ImageRecognitionApp:
         buttons.pack(fill="x", pady=(10, 0))
         ttk.Button(
             buttons,
-            text="▣  Sauvegarder l'image annotée",
+            text="Sauvegarder l'image annotée",
             bootstyle="secondary-outline",
             command=self.save_annotated_image,
         ).pack(side="left", fill="x", expand=True, padx=(0, 4))
         ttk.Button(
             buttons,
-            text="▤  Exporter les données (CSV/JSON)",
+            text="Exporter les données (CSV/JSON)",
             bootstyle="secondary-outline",
             command=self.export_data,
         ).pack(side="left", fill="x", expand=True, padx=(4, 0))
         ttk.Button(
             parent,
-            text="▱  Ouvrir une autre image",
+            text="Ouvrir une autre image",
             bootstyle="success",
             command=self.show_home,
         ).pack(fill="x", pady=(8, 0), ipady=3)
