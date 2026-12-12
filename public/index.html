@@ -108,6 +108,82 @@
 
     .hidden { display: none !important; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    .loading-overlay {
+      position: fixed;
+      z-index: 1000;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgb(18 32 25 / 48%);
+      backdrop-filter: blur(7px);
+    }
+    .loading-card {
+      width: min(390px, 100%);
+      padding: 32px 28px 27px;
+      background: var(--surface);
+      border: 1px solid rgb(255 255 255 / 75%);
+      border-radius: 20px;
+      box-shadow: 0 24px 80px rgb(15 23 42 / 25%);
+      text-align: center;
+      animation: loading-enter .22s ease-out both;
+    }
+    .loading-visual {
+      position: relative;
+      display: grid;
+      width: 76px;
+      height: 76px;
+      place-items: center;
+      margin: 0 auto 20px;
+      color: var(--green);
+      background: #edf8f1;
+      border-radius: 24px;
+    }
+    .loading-visual svg { width: 36px; height: 36px; }
+    .loading-ring {
+      position: absolute;
+      inset: -7px;
+      border: 2px solid transparent;
+      border-top-color: #399b73;
+      border-right-color: #b7e0c6;
+      border-radius: 50%;
+      animation: loading-spin .9s linear infinite;
+    }
+    .loading-card h2 { margin: 0; font-size: 19px; }
+    .loading-card p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .loading-filename {
+      display: block;
+      overflow: hidden;
+      margin-top: 15px;
+      color: #327a56;
+      font-size: 12px;
+      font-weight: 650;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .loading-track {
+      height: 5px;
+      overflow: hidden;
+      margin-top: 20px;
+      background: #e8f0eb;
+      border-radius: 999px;
+    }
+    .loading-track span {
+      display: block;
+      width: 38%;
+      height: 100%;
+      background: linear-gradient(90deg, #70bd91, #399b73);
+      border-radius: inherit;
+      animation: loading-progress 1.5s ease-in-out infinite;
+    }
+    @keyframes loading-spin { to { transform: rotate(360deg); } }
+    @keyframes loading-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+    @keyframes loading-enter { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      .loading-card, .loading-ring, .loading-track span { animation: none; }
+      .loading-ring { border-color: #b7e0c6; border-top-color: var(--green); }
+      .loading-track span { width: 100%; }
+    }
 
     .home-grid {
       display: grid;
@@ -375,6 +451,22 @@
   </style>
 </head>
 <body>
+  <div class="loading-overlay hidden" id="loading-overlay" aria-hidden="true">
+    <div class="loading-card" role="status" aria-live="polite" aria-atomic="true">
+      <div class="loading-visual" aria-hidden="true">
+        <span class="loading-ring"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3"/>
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+        </svg>
+      </div>
+      <h2>Analyse de votre image</h2>
+      <p>Le modèle détecte les objets. Cela peut prendre quelques instants.</p>
+      <span class="loading-filename" id="loading-filename"></span>
+      <div class="loading-track" aria-hidden="true"><span></span></div>
+    </div>
+  </div>
   <header class="topbar">
     <div class="brand">
       <div class="logo" aria-hidden="true">
@@ -765,6 +857,10 @@
       const button = $("detect-button");
       button.disabled = true;
       $("detect-button-label").textContent = "Détection en cours…";
+      $("loading-filename").textContent = state.file.name;
+      $("loading-overlay").classList.remove("hidden");
+      $("loading-overlay").setAttribute("aria-hidden", "false");
+      document.body.setAttribute("aria-busy", "true");
       setStatus("Chargement du modèle et analyse de l'image…", "busy");
       try {
         state.uploadFile = await prepareUpload(state.file);
@@ -787,6 +883,9 @@
       } finally {
         button.disabled = !state.file;
         $("detect-button-label").textContent = "Lancer la détection YOLOv5";
+        $("loading-overlay").classList.add("hidden");
+        $("loading-overlay").setAttribute("aria-hidden", "true");
+        document.body.removeAttribute("aria-busy");
       }
     }
 
